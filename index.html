@@ -166,7 +166,7 @@ dialog::backdrop{background:rgba(10,15,30,.55);backdrop-filter:blur(2px)}
 @media print{dialog{display:none}}
 .pc{display:none}
 #ms{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 20px;border-radius:14px;box-shadow:0 14px 30px -10px rgba(0,0,0,.55);font-weight:500;display:none;z-index:40;max-width:90%}
-body.stu #hb,body.stu #sbar,body.stu #dr,body.stu #ov,body.stu .tt{display:none}
+body.stu #hb,body.stu #sbar,body.stu #dr,body.stu #ov,body.stu .tt,body.gate #hb,body.gate #sbar,body.gate #dr,body.gate #ov,body.gate .tt{display:none}
 @media(max-width:480px){.tt{display:none}.hero{padding:16px;gap:12px}.hero i{width:52px;height:52px;font-size:26px}.hero b{font-size:17px}.hb2{grid-template-columns:1fr auto;}.hb2 .hbar{grid-column:1/-1;order:3}}
 @media(max-width:480px){.frow{grid-template-columns:1fr auto}.frow .hbar{grid-column:1/-1;order:3}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -191,24 +191,25 @@ const F=[['نظری','ریاضی فیزیک',{riazi:14,oloom:13},1],['نظری',
 ['کاردانش','صنعت و هنر',{riazi:10,kar:12,honar:12}],['کاردانش','خدمات',{riazi:10,kar:12,honar:12}],['کاردانش','کشاورزی',{oloom:10,kar:12,honar:12}]];
 const BR=['نظری','فنی و حرفه‌ای','کاردانش'],fn=f=>f[0]+' · '+f[1];
 const STU=location.hash=='#student';
+let ROLE='',MG=null,ML=null,ADOK=true;
 let D={schools:[{sc:{n:'',m:'',a:'',g:'نهم'},st:[]}],i:0},tab='info',gr=7,cur=0,flt='',q='',br='';
 try{const d=localStorage.getItem('hd2'),o=localStorage.getItem('hd1');if(d)D=JSON.parse(d);else if(o){const x=JSON.parse(o);D.schools[0]={sc:x.sc,st:x.st}}}catch(e){}
 const S={get sc(){return D.schools[D.i].sc},set sc(v){D.schools[D.i].sc=v},get st(){return D.schools[D.i].st},set st(v){D.schools[D.i].st=v}};
-const store=()=>{try{localStorage.setItem('hd2',JSON.stringify(D))}catch(e){}};
+const store=()=>{if(ROLE=='manager')return;try{localStorage.setItem('hd2',JSON.stringify(D))}catch(e){}};
 const inBr=s=>!br||(br=='__'?!(s.b||'').trim():(s.b||'').trim()==br);
 const vis=()=>S.st.map((s,i)=>[s,i]).filter(([s])=>inBr(s));
-const save=()=>{store();if(user&&synced&&auto){clearTimeout(tm);tm=setTimeout(()=>push(true),1500)}};
+const save=()=>{store();if((user||MG)&&synced&&auto){clearTimeout(tm);tm=setTimeout(()=>push(true),1500)}};
 const num=v=>{const x=parseFloat(v);return isNaN(x)?0:x};
 const fm=x=>(+x).toLocaleString('fa-IR',{maximumFractionDigits:2});
 const gv=(s,g,k)=>{const o=s['g'+g]||{};return k=='adab'?(num(o.ghera)+num(o.imla)+num(o.insha))/3:num(o[k])};
 const av=(s,k)=>(gv(s,7,k)+gv(s,8,k)+3*gv(s,9,k))/5;           // وزن ۱، ۱، ۳ تقسیم بر ۵
 const okF=(s,f)=>Object.entries(f[2]).every(([k,t])=>av(s,k)>=t-1e-9);
 const tg=(s,f,k)=>Math.max(10,(5*f[2][k]-gv(s,7,k)-gv(s,8,k))/3+(f[3]?0:1)); // نمره لازم در پایه نهم
-const T=[['info','مشخصات آموزشگاه'],['sc','نمرات پایه‌ها'],['an','تحلیل هدایت تحصیلی'],['db','داشبورد رشته‌ها'],['bf','رشته افراد'],['ct','قرارداد و نمرات هدف'],['ac','حساب دانش‌آموزان'],['cl','حساب ابری']];
-function render(){hdr();const c=TC[tab]||TC.info;document.documentElement.style.setProperty('--a1',c[0]);document.documentElement.style.setProperty('--a2',c[1]);
+const T=[['info','مشخصات آموزشگاه'],['sc','نمرات پایه‌ها'],['an','تحلیل هدایت تحصیلی'],['db','داشبورد رشته‌ها'],['bf','رشته افراد'],['ct','قرارداد و نمرات هدف'],['ac','حساب دانش‌آموزان'],['cl','حساب ابری'],['ad','مدیران مدرسه']];
+function render(){if(!ROLE)return showGate();if(!allowed(tab))tab=TT()[0][0];hdr();const c=TC[tab]||TC.info;document.documentElement.style.setProperty('--a1',c[0]);document.documentElement.style.setProperty('--a2',c[1]);
 $('#tt').textContent=T.find(t=>t[0]==tab)[1];$('#dsn').textContent=S.sc.n||'مدرسه بدون نام';
-$('#nv').innerHTML=T.map(t=>`<button class="ni ${t[0]==tab?'on':''}" style="--c:${TC[t[0]][0]}" onclick="tab='${t[0]}';nav(false);render();scrollTo(0,0)"><i>${TI[t[0]]}</i><span>${t[1]}</span></button>`).join('');
-$('#mn').innerHTML=hero()+(TB[tab]||'')+{info:vInfo,sc:vSc,an:vAn,db:vDb,bf:vBf,ct:vCt,ac:vAc,cl:vCl}[tab]();if(tab=='bf')bft()}
+$('#nv').innerHTML=TT().map(t=>`<button class="ni ${t[0]==tab?'on':''}" style="--c:${TC[t[0]][0]}" onclick="tab='${t[0]}';nav(false);render();scrollTo(0,0)"><i>${TI[t[0]]}</i><span>${t[1]}</span></button>`).join('');
+$('#mn').innerHTML=hero()+(TB[tab]||'')+{info:vInfo,sc:vSc,an:vAn,db:vDb,bf:vBf,ct:vCt,ac:vAc,cl:vCl,ad:vAd}[tab]();if(tab=='bf')bft();if(tab=='ad'&&ML===null)adLoad();if(ROLE=='manager'&&tab=='info')lockInfo()}
 function vInfo(){const s=S.sc,i=(k,l)=>`<div><label>${l}</label><input value="${esc(s[k])}" onchange="S.sc.${k}=this.value;save();hdr()"></div>`;
 return statTiles()+`<div class="cd"><b>🏫 مشخصات آموزشگاه</b><div class="fm" style="margin-top:8px">${i('n','نام آموزشگاه')}${i('m','نام مدیر')}${i('a','نام مشاور')}${i('g','پایه')}</div></div>
 <div class="cd"><div class="bar"><b>دانش‌آموزان (${fm(S.st.length)} نفر)</b><input id="nn" placeholder="نام و نام خانوادگی"><input id="nf" placeholder="نام پدر"><input id="nb" list="bl" placeholder="شعبه (مثلاً نهم الف)" value="${esc(br&&br!='__'?br:lb)}" style="width:150px"><datalist id="bl">${brs().map(b=>`<option value="${esc(b)}">`).join('')}</datalist><button class="btn" onclick="addS()">افزودن</button>
@@ -277,9 +278,9 @@ const expAn=()=>dl(wbk([['تحلیل هدایت تحصیلی',[['ردیف','نا
 const expBf=()=>{const L=S.st.filter(s=>inBr(s)&&(flt===''||okF(s,F[flt]))&&s.n.includes(q));dl(wbk([['رشته افراد',[['ردیف','نام','نام پدر','رشته‌های احرازشده'],...L.map((s,i)=>[i+1,s.n,s.f,F.filter(f=>okF(s,f)).map(fn).join(' ، ')])]]]),'reshte-afrad')};
 const expCt=()=>{const s=S.st[cur];if(!s)return msg('دانش‌آموزی نیست');const a=[['شاخه','رشته','درس','حد نصاب','میانگین فعلی','نمره هدف پایه نهم','وضعیت رشته']];F.forEach(f=>Object.keys(f[2]).forEach(k=>a.push([f[0],f[1],CN[k],f[2][k],+av(s,k).toFixed(2),+tg(s,f,k).toFixed(2),okF(s,f)?'احراز شد':'احراز نشد'])));dl(wbk([['نمرات هدف',a]]),'gharardad-'+s.n)};
 // ---------- ظاهر، منو و شعبه ----------
-const TC={info:['#3b5bdb','#7048e8'],sc:['#099268','#0b7285'],an:['#7048e8','#c2255c'],db:['#1971c2','#7048e8'],bf:['#d9480f','#e8590c'],ct:['#c92a2a','#a61e4d'],ac:['#0b7285','#3b5bdb'],cl:['#495057','#364fc7']};
-const TI={info:'🏫',sc:'📝',an:'📊',db:'🎯',bf:'🧭',ct:'📜',ac:'🔑',cl:'☁️'};
-const TD={info:'ثبت اطلاعات مدرسه، دانش‌آموزان و شعبه‌های کلاسی',sc:'ورود نمرات هفتم تا نهم؛ با انتخاب شعبه فقط همان شعبه نمایش داده می‌شود',an:'میانگین وزنی دروس و احراز هر رشته',db:'نمای کلی و تک‌دانش‌آموزی رشته‌ها؛ روی رشته، درس یا نام دانش‌آموز بزنید',bf:'هر دانش‌آموز مجاز به انتخاب کدام رشته‌هاست',ct:'قرارداد آموزشی و نمره لازم در پایه نهم',ac:'ساخت نام کاربری و رمز عبور دانش‌آموزان و پیگیری مطالعه قرارداد',cl:'ورود، ارسال و دریافت اطلاعات از ابر'};
+const TC={info:['#3b5bdb','#7048e8'],sc:['#099268','#0b7285'],an:['#7048e8','#c2255c'],db:['#1971c2','#7048e8'],bf:['#d9480f','#e8590c'],ct:['#c92a2a','#a61e4d'],ac:['#0b7285','#3b5bdb'],cl:['#495057','#364fc7'],ad:['#862e9c','#c2255c']};
+const TI={info:'🏫',sc:'📝',an:'📊',db:'🎯',bf:'🧭',ct:'📜',ac:'🔑',cl:'☁️',ad:'👥'};
+const TD={info:'ثبت اطلاعات مدرسه، دانش‌آموزان و شعبه‌های کلاسی',sc:'ورود نمرات هفتم تا نهم؛ با انتخاب شعبه فقط همان شعبه نمایش داده می‌شود',an:'میانگین وزنی دروس و احراز هر رشته',db:'نمای کلی و تک‌دانش‌آموزی رشته‌ها؛ روی رشته، درس یا نام دانش‌آموز بزنید',bf:'هر دانش‌آموز مجاز به انتخاب کدام رشته‌هاست',ct:'قرارداد آموزشی و نمره لازم در پایه نهم',ac:'ساخت نام کاربری و رمز عبور دانش‌آموزان و پیگیری مطالعه قرارداد',cl:'ورود، ارسال و دریافت اطلاعات از ابر',ad:'ساخت نام کاربری و رمز برای مدیران مدرسه و تعیین مدرسه‌ها و بخش‌های مجاز هر مدیر'};
 const hero=()=>`<div class="hero nopr"><i>${TI[tab]}</i><div><b>${T.find(t=>t[0]==tab)[1]}</b><p>${TD[tab]}${br&&tab!='info'&&tab!='cl'?' · شعبه: '+(br=='__'?'بدون شعبه':esc(br)):''}</p></div></div>`;
 function nav(o){$('#dr').classList.toggle('open',o);$('#ov').classList.toggle('open',o);$('#dr').setAttribute('aria-hidden',String(!o));$('#hb').setAttribute('aria-expanded',String(o))}
 document.addEventListener('keydown',e=>{if(e.key=='Escape')nav(false)});
@@ -297,15 +298,15 @@ function mkAcc(s,used){let u;do{u='s'+rnd(6,'0123456789')}while(used.has(u));use
 function accAll(){const used=allU();let n=0;vis().forEach(([s])=>{if(!s.u){mkAcc(s,used);n++}});save();render();msg(n?fm(n)+' حساب ساخته شد؛ برای فعال‌شدن «ارسال حساب‌ها به ابر» را بزنید':'همه دانش‌آموزان این بخش حساب دارند')}
 function accOne(i){const s=S.st[i];if(s.up&&!confirm('رمز جدید برای «'+s.n+'» ساخته شود؟ رمز قبلی بعد از ارسال به ابر از کار می‌افتد.'))return;
 if(s.u&&s.up){s.pw=rnd(7,RAND);s.up=false}else{const u=allU();u.delete(s.u);mkAcc(s,u)}save();render()}
-const accErr=e=>{const m=String(e&&e.message||e);return /Could not find the function|schema cache|does not exist/i.test(m)?'ابتدا فایل supabase-setup.sql را یک‌بار در Supabase اجرا کنید':/duplicate key|unique/i.test(m)?'نام کاربری تکراری بود؛ برای دانش‌آموزان ارسال‌نشده «حساب جدید» بزنید و دوباره ارسال کنید':fe(m)};
-async function accPush(){try{if(!user)return msg('ابتدا در «حساب ابری» وارد شوید');
+const accErr=e=>{const m=String(e&&e.message||e);return /unauthorized/i.test(m)?'نشست شما تمام شده؛ دوباره وارد شوید':/forbidden/i.test(m)?'این بخش برای شما مجاز نیست':/Could not find the function|schema cache|does not exist/i.test(m)?'ابتدا فایل supabase-setup.sql را یک‌بار در Supabase اجرا کنید':/duplicate key|unique/i.test(m)?'نام کاربری تکراری بود؛ برای دانش‌آموزان ارسال‌نشده «حساب جدید» بزنید و دوباره ارسال کنید':fe(m)};
+async function accPush(){try{if(!user&&!MG)return msg('ابتدا در «حساب ابری» وارد شوید');
 if(!await push(true))return;
 const h=D.schools[D.i],L=h.st.filter(s=>s.u&&s.pw).map(s=>({school_id:h.cid,full_name:s.n,username:s.u,password:s.pw}));
 if(!L.length)return msg('ابتدا برای دانش‌آموزان حساب بسازید');
-ck(await sb.rpc('teacher_set_accounts',{p:L}));h.st.forEach(s=>{if(s.u&&s.pw)s.up=true});save();
+ck(await (MG?sb.rpc('mgr_set_accounts',{p_token:MG.token,p:L}):sb.rpc('teacher_set_accounts',{p:L})));h.st.forEach(s=>{if(s.u&&s.pw)s.up=true});save();
 await accStat(true);render();msg('حساب‌ها در ابر فعال شد؛ لینک و رمزها را به دانش‌آموزان بدهید')}catch(e){msg(accErr(e))}}
-async function accStat(quiet){try{if(!user)return quiet||msg('ابتدا در «حساب ابری» وارد شوید');const h=D.schools[D.i];if(!h.cid)return quiet||msg('ابتدا حساب‌ها را به ابر ارسال کنید');
-const d=ck(await sb.rpc('teacher_list_accounts',{p_school:h.cid})),m=Object.fromEntries(d.map(x=>[x.full_name,x]));
+async function accStat(quiet){try{if(!user&&!MG)return quiet||msg('ابتدا در «حساب ابری» وارد شوید');const h=D.schools[D.i];if(!h.cid)return quiet||msg('ابتدا حساب‌ها را به ابر ارسال کنید');
+const d=ck(await (MG?sb.rpc('mgr_list_accounts',{p_token:MG.token,p_school:h.cid}):sb.rpc('teacher_list_accounts',{p_school:h.cid}))),m=Object.fromEntries(d.map(x=>[x.full_name,x]));
 h.st.forEach(s=>{const x=m[s.n];s.ack=x&&x.ack_at||'';if(x&&!s.u){s.u=x.username;s.up=true}});save();if(!quiet){render();msg('وضعیت قرارداد به‌روز شد')}}catch(e){quiet||msg(accErr(e))}}
 const cpL=()=>{const e=$('#sl');e.select();const ok=()=>msg('لینک کپی شد');try{navigator.clipboard.writeText(e.value).then(ok,()=>{document.execCommand('copy');ok()})}catch(x){document.execCommand('copy');ok()}};
 const accXls=()=>dl(wbk([['حساب دانش‌آموزان',[['ردیف','نام و نام خانوادگی','نام پدر','شعبه','نام کاربری','رمز عبور'],...vis().map(([s],i)=>[i+1,s.n,s.f,s.b||'',s.u||'',s.pw||''])]]]),'hesab-daneshamoozan');
@@ -373,7 +374,7 @@ const stuLink=()=>location.href.split('#')[0]+'#student';
 const accMsg=s=>`سلام ${s.n} عزیز 🌟\nحساب شما در سامانه هدایت تحصیلی:\nآدرس: ${stuLink()}\nنام کاربری: ${s.u}\nرمز عبور: ${s.pw}\nبعد از ورود می‌توانید وضعیت هدایت تحصیلی خود را ببینید و قرارداد را مطالعه و تأیید کنید.`;
 async function accSend(i){const s=S.st[i];if(!s.u||!s.pw)return msg('ابتدا برای این دانش‌آموز حساب بسازید یا نام کاربری و رمز را وارد کنید');
 const t=accMsg(s);
-try{if(navigator.share){await navigator.share({title:'حساب هدایت تحصیلی',text:t});if(!s.up&&!user)msg('توجه: این حساب هنوز در ابر فعال نشده؛ «ارسال حساب‌ها به ابر» را بزنید');return}}catch(e){if(e&&e.name=='AbortError')return}
+try{if(navigator.share){await navigator.share({title:'حساب هدایت تحصیلی',text:t});if(!s.up&&!user&&!MG)msg('توجه: این حساب هنوز در ابر فعال نشده؛ «ارسال حساب‌ها به ابر» را بزنید');return}}catch(e){if(e&&e.name=='AbortError')return}
 try{await navigator.clipboard.writeText(t);msg('پیام حساب کپی شد؛ آن را در پیام‌رسان یا پیامک برای دانش‌آموز بفرستید')}catch(e){prompt('این متن را کپی کنید:',t)}}
 function accEdit(i){const s=S.st[i],d=$('#dg');
 d.innerHTML=`<div class="dgh"><b>🔑 حساب ${esc(s.n)}</b><button class="x" aria-label="بستن" onclick="$('#dg').close()">✕</button></div><div class="dgb"><div class="fm" style="grid-template-columns:1fr"><div><label>نام کاربری (حروف انگلیسی و عدد، ۳ تا ۲۴ نویسه)</label><input id="eu" dir="ltr" value="${esc(s.u||'')}" autocapitalize="off" autocorrect="off" autocomplete="off"></div><div><label>رمز عبور (حداقل ۴ نویسه)</label><input id="ep" dir="ltr" value="${esc(s.pw||'')}" autocomplete="off" onkeydown="if(event.key=='Enter')accSave(${i},false)"></div></div><div class="dge" id="dge"></div><div class="bar" style="margin:6px 0 0"><button class="btn g" onclick="accRand()">🎲 تصادفی</button></div><div class="bar" style="margin:10px 0 0"><button class="btn" onclick="accSave(${i},false)">ذخیره</button><button class="btn" onclick="accSave(${i},true)">ذخیره و ارسال به دانش‌آموز</button></div></div>`;
@@ -385,7 +386,7 @@ if(p.length<4)return e('رمز عبور باید حداقل ۴ نویسه باش
 const used=allU();used.delete(s.u);if(used.has(u))return e('این نام کاربری برای دانش‌آموز دیگری استفاده شده است');
 s.u=u;s.pw=p;s.up=false;save();const d=$('#dg');d.close?d.close():d.removeAttribute('open');render();
 if(send)accSend(i);
-if(user)accPush();else msg('ذخیره شد؛ برای فعال‌شدن، در «حساب ابری» وارد شوید و «ارسال حساب‌ها به ابر» را بزنید')}
+if(user||MG)accPush();else msg('ذخیره شد؛ برای فعال‌شدن، در «حساب ابری» وارد شوید و «ارسال حساب‌ها به ابر» را بزنید')}
 document.addEventListener('click',e=>{if(e.target.id=='dg'&&e.target.close)e.target.close()});
 // ---------- پورتال دانش‌آموز (آدرس با #student) ----------
 let SD=null,SU='',SP='',spage='st';
@@ -412,11 +413,11 @@ m.innerHTML=`<div class="hero nopr"><i>${esc([...s.n][0]||'👋')}</i><div><b>س
 // ---------- Supabase ----------
 async function cInit(){const c=cfg();if(!c.u||!c.k||!window.supabase){sb=null;user=null;return}
 try{sb=supabase.createClient(c.u,c.k);const {data}=await sb.auth.getSession();user=data.session?.user||null;
-sb.auth.onAuthStateChange((ev,x)=>{user=x?.user||null;if(ev=='PASSWORD_RECOVERY'){rec=true;tab='cl'}if(tab=='cl')render()});
-if(user&&!D.schools.some(x=>x.st.length))await pull()}catch(e){msg('اتصال به Supabase ناموفق بود')}}
+sb.auth.onAuthStateChange((ev,x)=>{user=x?.user||null;if(ev=='PASSWORD_RECOVERY'){rec=true;tab='cl';if(!ROLE)ROLE='local';document.body.classList.remove('gate')}if(ROLE&&tab=='cl')render()});
+}catch(e){msg('اتصال به Supabase ناموفق بود')}}
 const ck=r=>{if(r.error)throw r.error;return r.data};
 async function all(t,f){let o=[],i=0;for(;;){let q=sb.from(t).select('*').range(i,i+999);if(f)q=f(q);const d=ck(await q);o=o.concat(d);if(d.length<1000)return o;i+=1000}}
-async function push(quiet){try{if(!user)return msg('ابتدا وارد شوید');nb=false;
+async function push(quiet){if(MG)return mpush(quiet);try{if(!user)return msg('ابتدا وارد شوید');nb=false;
 if(!D.schools.some(x=>x.st.length))return msg('هیچ دانش‌آموزی در هیچ مدرسه‌ای نیست؛ ارسال انجام نشد تا داده‌های ابر پاک نشود');
 for(const h of D.schools){const nm=h.st.map(s=>s.n);if(new Set(nm).size<nm.length)return msg('نام تکراری در مدرسه «'+(h.sc.n||'بدون نام')+'»')}
 for(const h of D.schools){
@@ -431,14 +432,14 @@ if(del.length)ck(await sb.from('students').delete().in('id',del));
 const sc=[];h.st.forEach(s=>[7,8,9].forEach(g=>C.forEach(c=>{const v=s['g'+g][c[0]];if(c[0]!='adab'&&v!==''&&v!=null)sc.push({student_id:im[s.n],grade:g,course_code:c[0],score:v})})));
 for(let i=0;i<sc.length;i+=500)ck(await sb.from('scores').upsert(sc.slice(i,i+500),{onConflict:'student_id,grade,course_code'}))}
 synced=true;if(!quiet)msg(nb?'ذخیره شد، اما شعبه‌ها در ابر ذخیره نشدند: فایل supabase-setup.sql را در Supabase اجرا کنید':'داده‌های همه مدارس در ابر ذخیره شد');return true}catch(e){msg('خطا در ارسال: '+(e.message||e))}}
-async function pull(){try{const sch=await all('schools',q=>q.order('created_at').order('id'));if(!sch.length)return msg('هنوز داده‌ای در ابر نیست');
+async function pull(){if(MG)return mpull();try{const sch=await all('schools',q=>q.order('created_at').order('id'));if(!sch.length)return msg('هنوز داده‌ای در ابر نیست');
 const oa={};D.schools.forEach(h=>h.st.forEach(s=>{oa[(h.cid||'')+'|'+s.n]={u:s.u,pw:s.pw,up:s.up,ack:s.ack,b:s.b}}));const oo=x=>oa[x.school_id+'|'+x.full_name]||{};
 const m={},hm={};D.schools=sch.map(x=>hm[x.id]={cid:x.id,sc:{n:x.name,m:x.principal||'',a:x.advisor||'',g:x.grade},st:[]});
 (await all('students',q=>q.order('school_id').order('row_no').order('id'))).forEach(x=>{if(hm[x.school_id])hm[x.school_id].st.push(m[x.id]={n:x.full_name,f:x.father_name||'',b:x.branch!==undefined?(x.branch||''):(oo(x).b||''),u:oo(x).u,pw:oo(x).pw,up:oo(x).up,ack:oo(x).ack,g7:{},g8:{},g9:{}})});
 (await all('scores',q=>q.order('student_id').order('grade').order('course_code'))).forEach(x=>{if(m[x.student_id])m[x.student_id]['g'+x.grade][x.course_code]=+x.score});
 D.i=Math.min(D.i,D.schools.length-1);store();synced=true;render();msg('اطلاعات '+fm(D.schools.length)+' مدرسه از ابر دریافت شد')}catch(e){msg('خطا در دریافت: '+(e.message||e))}}
 function hdr(){const b=brs();if(br&&br!='__'&&!b.includes(br))br='';const nob=S.st.filter(s=>!(s.b||'').trim()).length;
-$('#sbar').innerHTML=`<span class="mu">مدرسه:</span><select aria-label="مدرسه" onchange="D.i=+this.value;cur=0;flt='';q='';br='';store();render()">${D.schools.map((h,i)=>`<option value="${i}" ${i==D.i?'selected':''}>${esc(h.sc.n||'مدرسه بدون نام')} (${fm(h.st.length)} نفر)</option>`).join('')}</select><span class="mu">شعبه:</span><select aria-label="شعبه" onchange="br=this.value;cur=0;render()"><option value="">همه شعبه‌ها (${fm(S.st.length)})</option>${b.map(x=>`<option value="${esc(x)}" ${br==x?'selected':''}>${esc(x)} (${fm(S.st.filter(s=>(s.b||'').trim()==x).length)})</option>`).join('')}${b.length&&nob?`<option value="__" ${br=='__'?'selected':''}>بدون شعبه (${fm(nob)})</option>`:''}</select><button class="pill" onclick="addSch()">+ مدرسه جدید</button><button class="pill" onclick="delSch()">حذف این مدرسه</button>`}
+$('#sbar').innerHTML=`<span class="mu">مدرسه:</span><select aria-label="مدرسه" onchange="D.i=+this.value;cur=0;flt='';q='';br='';store();render()">${D.schools.map((h,i)=>`<option value="${i}" ${i==D.i?'selected':''}>${esc(h.sc.n||'مدرسه بدون نام')} (${fm(h.st.length)} نفر)</option>`).join('')}</select><span class="mu">شعبه:</span><select aria-label="شعبه" onchange="br=this.value;cur=0;render()"><option value="">همه شعبه‌ها (${fm(S.st.length)})</option>${b.map(x=>`<option value="${esc(x)}" ${br==x?'selected':''}>${esc(x)} (${fm(S.st.filter(s=>(s.b||'').trim()==x).length)})</option>`).join('')}${b.length&&nob?`<option value="__" ${br=='__'?'selected':''}>بدون شعبه (${fm(nob)})</option>`:''}</select>${ROLE=='manager'?'':'<button class="pill" onclick="addSch()">+ مدرسه جدید</button><button class="pill" onclick="delSch()">حذف این مدرسه</button>'}`}
 function addSch(){D.schools.push({sc:{n:'مدرسه جدید',m:'',a:'',g:'نهم'},st:[]});D.i=D.schools.length-1;cur=0;flt='';q='';br='';tab='info';store();render()}
 async function delSch(){const h=D.schools[D.i];if(!confirm('مدرسه «'+(h.sc.n||'بدون نام')+'» و همه دانش‌آموزانش حذف شود؟'))return;
 if(h.cid){if(!user)return msg('این مدرسه در ابر ذخیره شده؛ برای حذف ابتدا وارد حساب شوید');try{ck(await sb.from('schools').delete().eq('id',h.cid))}catch(e){return msg('حذف از ابر ناموفق بود: '+(e.message||e))}}
@@ -448,14 +449,96 @@ async function cSave(){try{localStorage.setItem('hdcfg',JSON.stringify({u:cv('cu
 async function cLogin(up){try{await cL(up)}catch(e){msg(fe(String(e.message||e)))}}
 async function cL(up){if(!sb)return msg('اتصال به ابر برقرار نیست؛ اینترنت را بررسی و صفحه را دوباره باز کنید');const a={email:cv('ce'),password:$('#cp').value};
 const r=await sb.auth.signInWithPassword(a);if(r.error)return msg(fe(r.error.message));
-user=r.data.user;if(!D.schools.some(x=>x.st.length))await pull();else msg('وارد شدید. برای ذخیره در ابر «ارسال به ابر» را بزنید');render()}
+user=r.data.user;await afterAuth(true)}
 const fe=m=>/fetch|network/i.test(m)?'ارتباط با سرور Supabase برقرار نشد. اینترنت یا فیلترشکن را بررسی کنید و فایل را در مرورگر معمولی (نه پیش‌نمایش داخل چت) باز کنید.':/Invalid login/i.test(m)?'ایمیل یا رمز عبور اشتباه است. اگر رمز را فراموش کرده‌اید «فراموشی رمز» را بزنید.':/not confirmed/i.test(m)?'ایمیل هنوز تأیید نشده؛ لینک ارسال‌شده به ایمیل را باز کنید.':/at least/i.test(m)?'رمز عبور باید حداقل ۶ کاراکتر باشد.':/rate limit/i.test(m)?'تعداد درخواست‌ها زیاد بود؛ چند دقیقه بعد دوباره تلاش کنید.':m;
 async function cForgot(){if(!sb)return msg('اتصال به ابر برقرار نیست');const e=cv('ce');if(!e)return msg('ابتدا ایمیل را بنویسید');const o=/^http/.test(location.protocol)?{redirectTo:location.origin+location.pathname}:{};const r=await sb.auth.resetPasswordForEmail(e,o);msg(r.error?fe(r.error.message):'ایمیل بازیابی رمز ارسال شد')}
 async function cNewPass(){const r=await sb.auth.updateUser({password:$('#cn').value});if(r.error)return msg(fe(r.error.message));rec=false;msg('رمز جدید ذخیره شد');render()}
-const cOut=async()=>{await sb.auth.signOut();user=null;synced=false;render()};
-function vCl(){return `${rec?`<div class="cd"><b>تعیین رمز جدید</b><div class="fm"><div><label>رمز جدید</label><input id="cn" type="password" dir="ltr"></div></div><div class="bar" style="margin-top:8px"><button class="btn" onclick="cNewPass()">ذخیره رمز</button></div></div>`:''}<div class="cd">${user?`<div class="bar"><b>وارد شده: ${esc(user.email)}</b><button class="btn g" onclick="cOut()">خروج از حساب</button></div><div class="bar"><button class="btn" onclick="push()">ارسال همه مدارس به ابر</button><button class="btn g" onclick="if(confirm('داده‌های فعلی با نسخه ابر جایگزین شود؟'))pull()">دریافت همه مدارس از ابر</button><label><input type="checkbox" ${auto?'checked':''} onchange="auto=this.checked"> ذخیره خودکار پس از هر تغییر</label></div><div class="mu">ذخیره خودکار پس از اولین ارسال یا دریافت فعال می‌شود.</div>`:`<div class="fm"><div><label>نام کاربری (ایمیل)</label><input id="ce" type="email" dir="ltr"></div><div><label>رمز عبور</label><input id="cp" type="password" dir="ltr"></div></div><div class="bar" style="margin-top:8px"><button class="btn" onclick="cLogin(0)">ورود</button><button class="pill" onclick="cForgot()">فراموشی رمز</button></div>`}</div>`}
+const cOut=async()=>{await sb.auth.signOut();user=null;synced=false;ROLE='';ML=null;render()};
+function vCl(){if(MG)return vClM();return `${rec?`<div class="cd"><b>تعیین رمز جدید</b><div class="fm"><div><label>رمز جدید</label><input id="cn" type="password" dir="ltr"></div></div><div class="bar" style="margin-top:8px"><button class="btn" onclick="cNewPass()">ذخیره رمز</button></div></div>`:''}<div class="cd">${user?`<div class="bar"><b>وارد شده: ${esc(user.email)}</b><button class="btn g" onclick="cOut()">خروج از حساب</button></div><div class="bar"><button class="btn" onclick="push()">ارسال همه مدارس به ابر</button><button class="btn g" onclick="if(confirm('داده‌های فعلی با نسخه ابر جایگزین شود؟'))pull()">دریافت همه مدارس از ابر</button><label><input type="checkbox" ${auto?'checked':''} onchange="auto=this.checked"> ذخیره خودکار پس از هر تغییر</label></div><div class="mu">ذخیره خودکار پس از اولین ارسال یا دریافت فعال می‌شود.</div>`:`<div class="fm"><div><label>نام کاربری (ایمیل)</label><input id="ce" type="email" dir="ltr"></div><div><label>رمز عبور</label><input id="cp" type="password" dir="ltr"></div></div><div class="bar" style="margin-top:8px"><button class="btn" onclick="cLogin(0)">ورود</button><button class="pill" onclick="cForgot()">فراموشی رمز</button></div>`}</div>`}
+// ---------- ادمین اصلی، مدیران مدرسه و ورود ----------
+const allowed=t=>t=='ad'?ROLE=='admin':ROLE=='manager'?(t=='cl'||MG.tabs.includes(t)):true;
+const TT=()=>T.filter(t=>allowed(t[0]));
+const noFn=m=>/Could not find the function|schema cache|does not exist/i.test(m);
+const gErr=e=>{const m=String(e&&e.message||e);return noFn(m)?'سامانه مدیران هنوز راه‌اندازی نشده؛ با ادمین تماس بگیرید':/unauthorized/i.test(m)?'نشست شما تمام شده؛ دوباره وارد شوید':fe(m)};
+function showGate(){nav(false);document.body.classList.add('gate');$('#tt').textContent='';
+$('#mn').innerHTML=`<div class="login"><img src="favicon.svg" alt="" width="88" height="88"><h2>ورود به سامانه</h2><p>ادمین با ایمیل و مدیر مدرسه با نام کاربری وارد می‌شود</p></div><div class="cd" style="max-width:420px;margin:auto"><div class="fm" style="grid-template-columns:1fr"><div><label>نام کاربری یا ایمیل</label><input id="gu" dir="ltr" autocomplete="username" autocapitalize="off" autocorrect="off"></div><div><label>رمز عبور</label><input id="gp" type="password" dir="ltr" autocomplete="current-password" onkeydown="if(event.key=='Enter')gLogin()"></div></div><div class="bar" style="margin:10px 0 0"><button class="btn" onclick="gLogin()">ورود</button><button class="pill" onclick="gLocal()">ادامه بدون ورود (فقط روی همین دستگاه)</button></div></div>`;
+setTimeout(()=>{const e=$('#gu');e&&e.focus()},50)}
+function gLocal(){ROLE='local';document.body.classList.remove('gate');render()}
+async function gLogin(){const u=$('#gu').value.trim(),p=$('#gp').value;if(!u||!p)return msg('نام کاربری و رمز عبور را وارد کنید');
+if(!sb)return msg('اتصال برقرار نیست؛ اینترنت یا فیلترشکن را بررسی کنید و صفحه را دوباره باز کنید');
+try{if(u.includes('@')){const r=await sb.auth.signInWithPassword({email:u,password:p});if(r.error)return msg(fe(r.error.message));user=r.data.user;await afterAuth(true)}
+else{const d=ck(await sb.rpc('manager_login',{p_username:u,p_password:p}));
+if(d.error)return msg(d.error=='locked'?'به‌دلیل چند بار ورود اشتباه، حساب تا ۱۰ دقیقه قفل شد':d.error=='disabled'?'این حساب غیرفعال شده است؛ با ادمین تماس بگیرید':'نام کاربری یا رمز عبور اشتباه است');
+await mStart(d)}}catch(e){msg(gErr(e))}}
+async function afterAuth(fresh){ROLE='owner';ADOK=true;ML=null;
+try{const r=await sb.rpc('is_admin');if(r.error)throw r.error;ROLE=r.data?'admin':'owner'}catch(e){if(noFn(String(e&&e.message||e))){ROLE='admin';ADOK=false}}
+document.body.classList.remove('gate');
+if(!D.schools.some(x=>x.st.length))await pull();else if(fresh)msg('وارد شدید. برای ذخیره در ابر «ارسال به ابر» را بزنید');
+render()}
+async function boot(){await cInit();
+if(user)return afterAuth(false);
+let t='';try{t=sessionStorage.getItem('hdmt')||''}catch(e){}
+if(t&&sb){try{const d=ck(await sb.rpc('manager_pull',{p_token:t}));return mStart({token:t,name:d.name,tabs:d.tabs},d)}catch(e){try{sessionStorage.removeItem('hdmt')}catch(x){}}}
+showGate()}
+function lockInfo(){const m=$('#mn');m.querySelectorAll('input,select').forEach(e=>{e.disabled=true});m.querySelectorAll('button,label.btn').forEach(e=>e.style.display='none');
+m.insertAdjacentHTML('afterbegin','<div class="cd nopr">🔒 مشخصات آموزشگاه و دانش‌آموزان را ادمین ثبت کرده است و فقط قابل مشاهده است.</div>')}
+// --- مدیر مدرسه ---
+function applyPull(pl){const m={};
+D={schools:(pl.schools||[]).map(x=>({cid:x.id,sc:{n:x.n||'',m:x.m||'',a:x.a||'',g:x.g||'نهم'},st:(x.students||[]).map(t=>m[t.id]={id:t.id,n:t.n,f:t.f||'',b:t.b||'',g7:{},g8:{},g9:{}})})),i:0};
+if(!D.schools.length)D.schools=[{sc:{n:'',m:'',a:'',g:'نهم'},st:[]}];
+(pl.scores||[]).forEach(x=>{if(m[x.s])m[x.s]['g'+x.g][x.c]=+x.v})}
+async function mStart(d,pl){MG={token:d.token,name:d.name||d.username||'',tabs:d.tabs||[]};ROLE='manager';ML=null;synced=false;
+try{sessionStorage.setItem('hdmt',d.token)}catch(e){}
+try{pl=pl||ck(await sb.rpc('manager_pull',{p_token:d.token}))}catch(e){MG=null;ROLE='';showGate();return msg(gErr(e))}
+document.body.classList.remove('gate');applyPull(pl);MG.tabs=pl.tabs||MG.tabs;synced=true;br='';cur=0;flt='';q='';tab=TT()[0][0];render();
+if(!(pl.schools||[]).length)msg('هنوز مدرسه‌ای به شما واگذار نشده است؛ با ادمین تماس بگیرید')}
+async function mpull(quiet){try{const pl=ck(await sb.rpc('manager_pull',{p_token:MG.token}));applyPull(pl);MG.tabs=pl.tabs||MG.tabs;MG.name=pl.name||MG.name;synced=true;if(!allowed(tab))tab=TT()[0][0];render();if(!quiet)msg('اطلاعات مدرسه‌های شما از ابر دریافت شد')}catch(e){mErr(e)}}
+async function mpush(quiet){try{const has=k=>MG.tabs.includes(k);
+for(const h of D.schools){if(!h.cid)continue;
+if(has('sc')){const sc=[];h.st.forEach(s=>{if(!s.id)return;[7,8,9].forEach(g=>C.forEach(c=>{const v=s['g'+g][c[0]];if(c[0]!='adab'&&v!==''&&v!=null)sc.push({s:s.id,g,c:c[0],v})}))});
+for(let i=0;i<sc.length;i+=500)ck(await sb.rpc('manager_save_scores',{p_token:MG.token,p:sc.slice(i,i+500)}))}}
+synced=true;if(!quiet)msg('در ابر ذخیره شد');return true}catch(e){mErr(e)}}
+function mErr(e){const m=String(e&&e.message||e);if(/unauthorized/i.test(m))return mLogout(true);msg(/forbidden/i.test(m)?'این کار برای شما مجاز نیست':gErr(e))}
+async function mLogout(exp){try{if(MG&&sb)await sb.rpc('manager_logout',{p_token:MG.token})}catch(e){}
+try{sessionStorage.removeItem('hdmt')}catch(e){}
+MG=null;ROLE='';synced=false;D={schools:[{sc:{n:'',m:'',a:'',g:'نهم'},st:[]}],i:0};br='';cur=0;flt='';q='';tab='info';showGate();if(exp)msg('نشست شما تمام شد؛ دوباره وارد شوید')}
+const vClM=()=>`<div class="cd"><div class="bar"><b>وارد شده: ${esc(MG.name||'مدیر مدرسه')}</b><span class="tag ok">مدیر مدرسه</span><button class="btn g" onclick="mLogout()">خروج از حساب</button></div><div class="bar"><button class="btn" onclick="push()">ارسال به ابر</button><button class="btn g" onclick="if(confirm('داده‌های فعلی با نسخه ابر جایگزین شود؟'))pull()">دریافت از ابر</button><label><input type="checkbox" ${auto?'checked':''} onchange="auto=this.checked"> ذخیره خودکار پس از هر تغییر</label></div><div class="chips"><span class="mu">بخش‌های مجاز شما:</span>${MG.tabs.filter(k=>TI[k]).map(k=>`<span class="chip">${TI[k]} ${T.find(t=>t[0]==k)[1]}</span>`).join('')||'<span class="mu">هنوز بخشی به شما داده نشده است</span>'}</div></div>`;
+// --- ادمین اصلی ---
+const MPW=()=>{try{return JSON.parse(localStorage.getItem('hdm')||'{}')}catch(e){return{}}};
+function setMPW(u,p,old){try{const o=MPW(),keep=p||(old&&o[old])||'';if(old&&old!=u)delete o[old];if(keep)o[u]=keep;localStorage.setItem('hdm',JSON.stringify(o))}catch(e){}}
+const adErr=e=>{const m=String(e&&e.message||e);return /bad_username/.test(m)?'نام کاربری باید ۳ تا ۲۴ نویسه و فقط شامل حروف انگلیسی، عدد و . _ - باشد':/short_password/.test(m)?'رمز عبور باید حداقل ۶ نویسه باشد':/username_taken/.test(m)?'این نام کاربری قبلاً استفاده شده است':/bad_school/.test(m)?'یکی از مدرسه‌های انتخاب‌شده متعلق به شما نیست یا هنوز در ابر ذخیره نشده':/not_found/.test(m)?'این مدیر پیدا نشد؛ فهرست را به‌روزرسانی کنید':/forbidden/.test(m)?'فقط ادمین اصلی می‌تواند مدیران را مدیریت کند':noFn(m)?'ابتدا فایل supabase-admin-setup.sql را در Supabase اجرا کنید':fe(m)};
+async function adLoad(){if(!sb||!user){ML=[];return}
+try{ML=ck(await sb.rpc('admin_list_managers'));ADOK=true}catch(e){ML=[];if(noFn(String(e&&e.message||e)))ADOK=false;else msg(adErr(e))}
+if(tab=='ad')render()}
+function vAd(){
+if(!user)return emp('🔒','ابتدا وارد حساب ابری شوید','مدیریت مدیران مدرسه فقط با حساب ادمین ممکن است');
+if(!ADOK)return `<div class="cd"><b>راه‌اندازی سامانه مدیران</b><p>فایل <b dir="ltr">supabase-admin-setup.sql</b> را یک‌بار در Supabase ← SQL Editor اجرا کنید، سپس «بررسی دوباره» را بزنید.</p><div class="bar"><button class="btn" onclick="ML=null;ADOK=true;render()">بررسی دوباره</button></div></div>`;
+if(ML===null)return emp('⏳','در حال دریافت…','');
+const pw=MPW(),sn=id=>{const h=D.schools.find(x=>x.cid==id);return h?(h.sc.n||'مدرسه بدون نام'):'مدرسه ناشناس'},tn=k=>(T.find(t=>t[0]==k)||[0,k])[1],link=location.href.split('#')[0];
+return `<div class="cd nopr"><b>ادمین اصلی</b><div class="mu" style="margin-top:4px">برای هر مدیر مدرسه نام کاربری و رمز بسازید و مشخص کنید به کدام مدرسه‌ها و کدام بخش‌ها دسترسی دارد. مدیر با همین آدرس وارد می‌شود: <span dir="ltr">${esc(link)}</span> و در صفحه ورود فقط نام کاربری و رمز خود را می‌نویسد. مدرسه‌هایی که هنوز در ابر ذخیره نشده‌اند در فهرست انتخاب نمی‌آیند؛ ابتدا «ارسال همه مدارس به ابر» را در تب «حساب ابری» بزنید.</div><div class="bar" style="margin-top:8px"><button class="btn" onclick="adEdit('')">+ مدیر جدید</button><button class="btn g" onclick="ML=null;render()">به‌روزرسانی</button></div></div>
+<div class="cd"><div class="sc"><table><tr><th>نام مدیر</th><th>نام کاربری</th><th>رمز عبور</th><th>مدرسه‌ها</th><th>بخش‌های مجاز</th><th>وضعیت</th><th>آخرین ورود</th><th></th></tr>${ML.map(m=>`<tr><td class="l">${esc(m.full_name||'—')}</td><td dir="ltr">${esc(m.username)}</td><td dir="ltr">${esc(pw[m.username]||'—')}</td><td class="l">${(m.schools||[]).map(i=>`<span class="tag ok">${esc(sn(i))}</span>`).join('')||'<span class="mu">—</span>'}</td><td class="l">${(m.tabs||[]).map(k=>`<span class="chip">${esc(tn(k))}</span>`).join('')||'<span class="mu">—</span>'}</td><td>${m.active?'<span class="tag ok">فعال</span>':'<span class="tag no">غیرفعال</span>'}</td><td>${m.last_login?esc(new Date(m.last_login).toLocaleDateString('fa-IR')):'<span class="mu">—</span>'}</td><td><button class="pill" onclick="adEdit('${esc(m.id)}')">✎ ویرایش</button> <button class="pill" onclick="adSend('${esc(m.id)}')">📤 ارسال</button> <button class="pill" onclick="adDel('${esc(m.id)}')">حذف</button></td></tr>`).join('')||'<tr><td colspan="8">هنوز مدیری ساخته نشده است.</td></tr>'}</table></div></div>`}
+function adEdit(id){const m=id?ML.find(x=>x.id==id):null,d=$('#dg'),all=T.filter(t=>t[0]!='ad'&&t[0]!='cl'),sc=D.schools.filter(h=>h.cid),have=new Set(m?m.tabs:[]),hs=new Set(m?m.schools:[]);
+const lb=(c,x)=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0;font-size:14px;color:var(--tx)">${c} ${x}</label>`;
+d.innerHTML=`<div class="dgh"><b>👤 ${m?'ویرایش مدیر':'مدیر جدید'}</b><button class="x" aria-label="بستن" onclick="$('#dg').close()">✕</button></div><div class="dgb" style="max-height:78vh;overflow:auto"><div class="fm" style="grid-template-columns:1fr"><div><label>نام مدیر</label><input id="en2" value="${esc(m?m.full_name:'')}"></div><div><label>نام کاربری (حروف انگلیسی و عدد، ۳ تا ۲۴ نویسه)</label><input id="eu2" dir="ltr" value="${esc(m?m.username:'')}" autocapitalize="off" autocorrect="off" autocomplete="off"></div><div><label>رمز عبور ${m?'(خالی بگذارید تا تغییر نکند)':'(حداقل ۶ نویسه)'}</label><input id="ep2" dir="ltr" autocomplete="new-password"></div></div><div class="bar" style="margin:6px 0 0"><button class="btn g" onclick="$('#ep2').value=rnd(8,RAND)">🎲 رمز تصادفی</button></div>
+<div class="bh2">مدرسه‌های مجاز</div>${sc.map(h=>lb(`<input type="checkbox" class="ed-s" data-id="${esc(h.cid)}" ${hs.has(h.cid)?'checked':''}>`,esc(h.sc.n||'مدرسه بدون نام'))).join('')||'<div class="mu">مدرسه‌ای در ابر ذخیره نشده است.</div>'}
+<div class="bh2">بخش‌های مجاز</div>${all.map(t=>lb(`<input type="checkbox" class="ed-t" value="${t[0]}" ${have.has(t[0])?'checked':''}>`,TI[t[0]]+' '+esc(t[1])+(t[0]=='info'?' (برای مدیر فقط مشاهده)':''))).join('')}
+${lb(`<input type="checkbox" id="ea2" ${!m||m.active?'checked':''}>`,'حساب فعال باشد')}<div class="dge" id="dge"></div><div class="bar" style="margin:6px 0 0"><button class="btn" onclick="adSave('${esc(id)}')">ذخیره</button></div></div>`;
+d.showModal?d.showModal():d.setAttribute('open','');setTimeout(()=>{const e=$(m?'#en2':'#eu2');e&&e.focus()},50)}
+async function adSave(id){const m=id?ML.find(x=>x.id==id):null,u=$('#eu2').value.trim().toLowerCase(),p=$('#ep2').value.trim(),n=$('#en2').value.trim(),er=t=>{$('#dge').textContent=t};
+if(!/^[a-z0-9._-]{3,24}$/.test(u))return er('نام کاربری باید ۳ تا ۲۴ نویسه و فقط شامل حروف انگلیسی، عدد و . _ - باشد');
+if((!m||p)&&p.length<6)return er('رمز عبور باید حداقل ۶ نویسه باشد');
+const tabs=[...document.querySelectorAll('.ed-t:checked')].map(x=>x.value),keep=(m?m.schools:[]).filter(i=>!D.schools.some(h=>h.cid==i)),sch=[...keep,...[...document.querySelectorAll('.ed-s:checked')].map(x=>x.dataset.id)];
+try{ck(await sb.rpc('admin_save_manager',{p:{id:id||null,username:u,full_name:n,password:p||null,tabs,school_ids:sch,active:$('#ea2').checked}}));
+setMPW(u,p,m&&m.username);const d=$('#dg');d.close?d.close():d.removeAttribute('open');ML=null;render();msg(p&&!id?'مدیر ساخته شد؛ با «ارسال» نام کاربری و رمز را به او بدهید':'ذخیره شد')}catch(e){er(adErr(e))}}
+async function adDel(id){const m=ML.find(x=>x.id==id);if(!m||!confirm('حساب «'+(m.full_name||m.username)+'» حذف شود؟ این مدیر دیگر نمی‌تواند وارد شود.'))return;
+try{ck(await sb.rpc('admin_delete_manager',{p_id:id}));try{const o=MPW();delete o[m.username];localStorage.setItem('hdm',JSON.stringify(o))}catch(e){}ML=null;render();msg('حذف شد')}catch(e){msg(adErr(e))}}
+async function adSend(id){const m=ML.find(x=>x.id==id),p=m&&MPW()[m.username];if(!m)return;
+if(!p)return msg('رمز این مدیر روی این دستگاه نیست؛ از «ویرایش» یک رمز جدید تعیین کنید و دوباره ارسال کنید');
+const t=`سلام ${m.full_name||''} عزیز 🌟\nحساب شما در سامانه هدایت تحصیلی:\nآدرس: ${location.href.split('#')[0]}\nنام کاربری: ${m.username}\nرمز عبور: ${p}`;
+try{if(navigator.share){await navigator.share({title:'حساب مدیر مدرسه',text:t});return}}catch(e){if(e&&e.name=='AbortError')return}
+try{await navigator.clipboard.writeText(t);msg('پیام حساب کپی شد؛ آن را برای مدیر بفرستید')}catch(e){prompt('این متن را کپی کنید:',t)}}
 addEventListener('hashchange',()=>location.reload());
-if(STU)stuInit();else{render();cInit().then(()=>{if(tab=='cl')render()})}
+if(STU)stuInit();else boot();
 </script>
 </body>
 </html>
