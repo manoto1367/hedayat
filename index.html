@@ -190,7 +190,7 @@ const F=[['نظری','ریاضی فیزیک',{riazi:14,oloom:13},1],['نظری',
 ['فنی و حرفه‌ای','صنعت و هنر',{riazi:10,oloom:10,kar:12,honar:12}],['فنی و حرفه‌ای','خدمات',{riazi:10,kar:12,honar:12}],['فنی و حرفه‌ای','کشاورزی',{oloom:10,kar:12,honar:12}],
 ['کاردانش','صنعت و هنر',{riazi:10,kar:12,honar:12}],['کاردانش','خدمات',{riazi:10,kar:12,honar:12}],['کاردانش','کشاورزی',{oloom:10,kar:12,honar:12}]];
 const BR=['نظری','فنی و حرفه‌ای','کاردانش'],fn=f=>f[0]+' · '+f[1];
-const STU=location.hash=='#student';
+const STU=location.hash=='#student',MGR=location.hash=='#manager';
 let ROLE='',MG=null,ML=null,ADOK=true;
 let D={schools:[{sc:{n:'',m:'',a:'',g:'نهم'},st:[]}],i:0},tab='info',gr=7,cur=0,flt='',q='',br='';
 try{const d=localStorage.getItem('hd2'),o=localStorage.getItem('hd1');if(d)D=JSON.parse(d);else if(o){const x=JSON.parse(o);D.schools[0]={sc:x.sc,st:x.st}}}catch(e){}
@@ -412,8 +412,8 @@ m.innerHTML=`<div class="hero nopr"><i>${esc([...s.n][0]||'👋')}</i><div><b>س
 <div class="bar nopr"><button class="pill ${spage=='st'?'on':''}" onclick="spage='st';stuView()">وضعیت هدایت تحصیلی</button><button class="pill ${spage=='ct'?'on':''}" onclick="spage='ct';stuView()">قرارداد${SD.ack_at?' ✔':''}</button></div>`+(spage=='st'?stuStatus(s):'<div class="bar nopr"><button class="btn g" onclick="try{window.print()}catch(e){}">چاپ قرارداد</button></div>'+ctDoc(s,sc)+ackBox())}
 // ---------- Supabase ----------
 async function cInit(){const c=cfg();if(!c.u||!c.k||!window.supabase){sb=null;user=null;return}
-try{sb=supabase.createClient(c.u,c.k);const {data}=await sb.auth.getSession();user=data.session?.user||null;
-sb.auth.onAuthStateChange((ev,x)=>{user=x?.user||null;if(ev=='PASSWORD_RECOVERY'){rec=true;tab='cl';if(!ROLE)ROLE='local';document.body.classList.remove('gate')}if(ROLE&&tab=='cl')render()});
+try{sb=supabase.createClient(c.u,c.k);const {data}=await sb.auth.getSession();user=MGR?null:(data.session?.user||null);
+sb.auth.onAuthStateChange((ev,x)=>{user=MGR?null:(x?.user||null);if(ev=='PASSWORD_RECOVERY'){rec=true;tab='cl';if(!ROLE)ROLE='local';document.body.classList.remove('gate')}if(ROLE&&tab=='cl')render()});
 }catch(e){msg('اتصال به Supabase ناموفق بود')}}
 const ck=r=>{if(r.error)throw r.error;return r.data};
 async function all(t,f){let o=[],i=0;for(;;){let q=sb.from(t).select('*').range(i,i+999);if(f)q=f(q);const d=ck(await q);o=o.concat(d);if(d.length<1000)return o;i+=1000}}
@@ -460,12 +460,14 @@ const allowed=t=>t=='ad'?ROLE=='admin':ROLE=='manager'?(t=='cl'||MG.tabs.include
 const TT=()=>T.filter(t=>allowed(t[0]));
 const noFn=m=>/Could not find the function|schema cache|does not exist/i.test(m);
 const gErr=e=>{const m=String(e&&e.message||e);return noFn(m)?'سامانه مدیران هنوز راه‌اندازی نشده؛ با ادمین تماس بگیرید':/unauthorized/i.test(m)?'نشست شما تمام شده؛ دوباره وارد شوید':fe(m)};
+const isAdm=()=>{try{if(localStorage.getItem('hdadm')=='1')return true}catch(e){}return D.schools.some(x=>x.st.length)};
 function showGate(){nav(false);document.body.classList.add('gate');$('#tt').textContent='';
-$('#mn').innerHTML=`<div class="login"><img src="favicon.svg" alt="" width="88" height="88"><h2>ورود به سامانه</h2><p>ادمین با ایمیل و مدیر مدرسه با نام کاربری وارد می‌شود</p></div><div class="cd" style="max-width:420px;margin:auto"><div class="fm" style="grid-template-columns:1fr"><div><label>نام کاربری یا ایمیل</label><input id="gu" dir="ltr" autocomplete="username" autocapitalize="off" autocorrect="off"></div><div><label>رمز عبور</label><input id="gp" type="password" dir="ltr" autocomplete="current-password" onkeydown="if(event.key=='Enter')gLogin()"></div></div><div class="bar" style="margin:10px 0 0"><button class="btn" onclick="gLogin()">ورود</button><button class="pill" onclick="gLocal()">ادامه بدون ورود (فقط روی همین دستگاه)</button></div></div>`;
+$('#mn').innerHTML=`<div class="login"><img src="favicon.svg" alt="" width="88" height="88"><h2>${MGR?'ورود مدیر مدرسه':'ورود به سامانه'}</h2><p>${MGR?'نام کاربری و رمزی که ادمین به شما داده را وارد کنید':'ادمین با ایمیل و مدیر مدرسه با نام کاربری وارد می‌شود'}</p></div><div class="cd" style="max-width:420px;margin:auto"><div class="fm" style="grid-template-columns:1fr"><div><label>${MGR?'نام کاربری':'نام کاربری یا ایمیل'}</label><input id="gu" dir="ltr" autocomplete="username" autocapitalize="off" autocorrect="off"></div><div><label>رمز عبور</label><input id="gp" type="password" dir="ltr" autocomplete="current-password" onkeydown="if(event.key=='Enter')gLogin()"></div></div><div class="bar" style="margin:10px 0 0"><button class="btn" onclick="gLogin()">ورود</button>${isAdm()&&!MGR?'<button class="pill" onclick="gLocal()">ادامه بدون ورود (فقط ادمین، روی همین دستگاه)</button>':''}</div></div>`;
 setTimeout(()=>{const e=$('#gu');e&&e.focus()},50)}
 function gLocal(){ROLE='local';document.body.classList.remove('gate');render()}
 async function gLogin(){const u=$('#gu').value.trim(),p=$('#gp').value;if(!u||!p)return msg('نام کاربری و رمز عبور را وارد کنید');
 if(!sb)return msg('اتصال برقرار نیست؛ اینترنت یا فیلترشکن را بررسی کنید و صفحه را دوباره باز کنید');
+if(MGR&&u.includes('@'))return msg('نام کاربری را بدون @ وارد کنید');
 try{if(u.includes('@')){const r=await sb.auth.signInWithPassword({email:u,password:p});if(r.error)return msg(fe(r.error.message));user=r.data.user;await afterAuth(true)}
 else{const d=ck(await sb.rpc('manager_login',{p_username:u,p_password:p}));
 if(d.error)return msg(d.error=='locked'?'به‌دلیل چند بار ورود اشتباه، حساب تا ۱۰ دقیقه قفل شد':d.error=='disabled'?'این حساب غیرفعال شده است؛ با ادمین تماس بگیرید':'نام کاربری یا رمز عبور اشتباه است');
@@ -474,6 +476,7 @@ const tmo=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error(
 function showLoad(){nav(false);document.body.classList.add('gate');$('#tt').textContent='';$('#mn').innerHTML='<div class="login"><img src="favicon.svg" alt="" width="88" height="88"><h2>در حال بارگذاری…</h2><p>اگر این صفحه باز نشد، اینترنت یا فیلترشکن را بررسی کنید</p></div>'}
 async function afterAuth(fresh){ROLE='owner';ADOK=true;ML=null;
 try{const r=await tmo(sb.rpc('is_admin'),8000);if(r.error)throw r.error;ROLE=r.data?'admin':'owner'}catch(e){if(noFn(String(e&&e.message||e))){ROLE='admin';ADOK=false}}
+if(ROLE=='admin'||ROLE=='owner'){try{localStorage.setItem('hdadm','1')}catch(e){}}
 document.body.classList.remove('gate');
 try{const c=await tmo(sb.from('students').select('id',{count:'exact',head:true}),8000),n=c.error?-1:c.count,has=D.schools.some(x=>x.st.length);
 if(n===0){synced=true;if(has)await tmo(push(true),30000)}
@@ -488,7 +491,7 @@ if(user)return await afterAuth(false);
 let t='';try{t=sessionStorage.getItem('hdmt')||''}catch(e){}
 if(t&&sb){try{const d=ck(await tmo(sb.rpc('manager_pull',{p_token:t}),10000));return await mStart({token:t,name:d.name,tabs:d.tabs},d)}catch(e){try{sessionStorage.removeItem('hdmt')}catch(x){}}}
 }catch(e){}
-ROLE='';showGate();if(!sb)msg('اتصال برقرار نیست؛ می‌توانید بدون ورود و فقط روی همین دستگاه ادامه دهید')}
+ROLE='';showGate();if(!sb)msg(isAdm()&&!MGR?'اتصال برقرار نیست؛ می‌توانید بدون ورود و فقط روی همین دستگاه ادامه دهید':'اتصال برقرار نیست؛ اینترنت یا فیلترشکن را بررسی کنید')}
 function lockInfo(){const m=$('#mn');m.querySelectorAll('input,select').forEach(e=>{e.disabled=true});m.querySelectorAll('button,label.btn').forEach(e=>e.style.display='none');
 m.insertAdjacentHTML('afterbegin','<div class="cd nopr">🔒 مشخصات آموزشگاه و دانش‌آموزان را ادمین ثبت کرده است و فقط قابل مشاهده است.</div>')}
 // --- مدیر مدرسه ---
@@ -524,7 +527,7 @@ if(!user)return emp('🔒','ابتدا وارد حساب ابری شوید','م�
 if(!ADOK)return `<div class="cd"><b>راه‌اندازی سامانه مدیران</b><p>فایل <b dir="ltr">supabase-admin-setup.sql</b> را یک‌بار در Supabase ← SQL Editor اجرا کنید، سپس «بررسی دوباره» را بزنید.</p><div class="bar"><button class="btn" onclick="ML=null;ADOK=true;render()">بررسی دوباره</button></div></div>`;
 if(ML===null)return emp('⏳','در حال دریافت…','');
 const pw=MPW(),sn=id=>{const h=D.schools.find(x=>x.cid==id);return h?(h.sc.n||'مدرسه بدون نام'):'مدرسه ناشناس'},tn=k=>(T.find(t=>t[0]==k)||[0,k])[1],link=location.href.split('#')[0];
-return `<div class="cd nopr"><b>ادمین اصلی</b><div class="mu" style="margin-top:4px">برای هر مدیر مدرسه نام کاربری و رمز بسازید و مشخص کنید به کدام مدرسه‌ها و کدام بخش‌ها دسترسی دارد. مدیر با همین آدرس وارد می‌شود: <span dir="ltr">${esc(link)}</span> و در صفحه ورود فقط نام کاربری و رمز خود را می‌نویسد. مدرسه‌هایی که هنوز در ابر ذخیره نشده‌اند در فهرست انتخاب نمی‌آیند؛ ابتدا «ارسال همه مدارس به ابر» را در تب «حساب ابری» بزنید.</div><div class="bar" style="margin-top:8px"><button class="btn" onclick="adEdit('')">+ مدیر جدید</button><button class="btn g" onclick="ML=null;render()">به‌روزرسانی</button></div></div>
+return `<div class="cd nopr"><b>ادمین اصلی</b><div class="mu" style="margin-top:4px">برای هر مدیر مدرسه نام کاربری و رمز بسازید و مشخص کنید به کدام مدرسه‌ها و کدام بخش‌ها دسترسی دارد. لینک مخصوص ورود مدیران: <span dir="ltr">${esc(link+'#manager')}</span> — مدیر با این لینک فقط نام کاربری و رمز خودش را وارد می‌کند. مدرسه‌هایی که هنوز در ابر ذخیره نشده‌اند در فهرست انتخاب نمی‌آیند؛ ابتدا «ارسال همه مدارس به ابر» را در تب «حساب ابری» بزنید.</div><div class="bar" style="margin-top:8px"><button class="btn" onclick="adEdit('')">+ مدیر جدید</button><button class="btn g" onclick="adCopyLink()">کپی لینک مدیران</button><button class="btn g" onclick="ML=null;render()">به‌روزرسانی</button></div></div>
 <div class="cd"><div class="sc"><table><tr><th>نام مدیر</th><th>نام کاربری</th><th>رمز عبور</th><th>مدرسه‌ها</th><th>بخش‌های مجاز</th><th>وضعیت</th><th>آخرین ورود</th><th></th></tr>${ML.map(m=>`<tr><td class="l">${esc(m.full_name||'—')}</td><td dir="ltr">${esc(m.username)}</td><td dir="ltr">${esc(pw[m.username]||'—')}</td><td class="l">${(m.schools||[]).map(i=>`<span class="tag ok">${esc(sn(i))}</span>`).join('')||'<span class="mu">—</span>'}</td><td class="l">${(m.tabs||[]).map(k=>`<span class="chip">${esc(tn(k))}</span>`).join('')||'<span class="mu">—</span>'}</td><td>${m.active?'<span class="tag ok">فعال</span>':'<span class="tag no">غیرفعال</span>'}</td><td>${m.last_login?esc(new Date(m.last_login).toLocaleDateString('fa-IR')):'<span class="mu">—</span>'}</td><td><button class="pill" onclick="adEdit('${esc(m.id)}')">✎ ویرایش</button> <button class="pill" onclick="adSend('${esc(m.id)}')">📤 ارسال</button> <button class="pill" onclick="adDel('${esc(m.id)}')">حذف</button></td></tr>`).join('')||'<tr><td colspan="8">هنوز مدیری ساخته نشده است.</td></tr>'}</table></div></div>`}
 function adEdit(id){const m=id?ML.find(x=>x.id==id):null,d=$('#dg'),all=T.filter(t=>t[0]!='ad'&&t[0]!='cl'),sc=D.schools.filter(h=>h.cid),have=new Set(m?m.tabs:[]),hs=new Set(m?m.schools:[]);
 const lb=(c,x)=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0;font-size:14px;color:var(--tx)">${c} ${x}</label>`;
@@ -541,9 +544,10 @@ try{ck(await sb.rpc('admin_save_manager',{p:{id:id||null,username:u,full_name:n,
 setMPW(u,p,m&&m.username);const d=$('#dg');d.close?d.close():d.removeAttribute('open');ML=null;render();msg(p&&!id?'مدیر ساخته شد؛ با «ارسال» نام کاربری و رمز را به او بدهید':'ذخیره شد')}catch(e){er(adErr(e))}}
 async function adDel(id){const m=ML.find(x=>x.id==id);if(!m||!confirm('حساب «'+(m.full_name||m.username)+'» حذف شود؟ این مدیر دیگر نمی‌تواند وارد شود.'))return;
 try{ck(await sb.rpc('admin_delete_manager',{p_id:id}));try{const o=MPW();delete o[m.username];localStorage.setItem('hdm',JSON.stringify(o))}catch(e){}ML=null;render();msg('حذف شد')}catch(e){msg(adErr(e))}}
+async function adCopyLink(){const l=location.href.split('#')[0]+'#manager';try{await navigator.clipboard.writeText(l);msg('لینک ورود مدیران کپی شد')}catch(e){prompt('این لینک را کپی کنید:',l)}}
 async function adSend(id){const m=ML.find(x=>x.id==id),p=m&&MPW()[m.username];if(!m)return;
 if(!p)return msg('رمز این مدیر روی این دستگاه نیست؛ از «ویرایش» یک رمز جدید تعیین کنید و دوباره ارسال کنید');
-const t=`سلام ${m.full_name||''} عزیز 🌟\nحساب شما در سامانه هدایت تحصیلی:\nآدرس: ${location.href.split('#')[0]}\nنام کاربری: ${m.username}\nرمز عبور: ${p}`;
+const t=`سلام ${m.full_name||''} عزیز 🌟\nحساب شما در سامانه هدایت تحصیلی:\nلینک ورود: ${location.href.split('#')[0]}#manager\nنام کاربری: ${m.username}\nرمز عبور: ${p}`;
 try{if(navigator.share){await navigator.share({title:'حساب مدیر مدرسه',text:t});return}}catch(e){if(e&&e.name=='AbortError')return}
 try{await navigator.clipboard.writeText(t);msg('پیام حساب کپی شد؛ آن را برای مدیر بفرستید')}catch(e){prompt('این متن را کپی کنید:',t)}}
 addEventListener('pagehide',()=>{if(tm&&(user||MG)&&synced&&auto){clearTimeout(tm);tm=0;push(true)}});
