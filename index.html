@@ -470,16 +470,21 @@ try{if(u.includes('@')){const r=await sb.auth.signInWithPassword({email:u,passwo
 else{const d=ck(await sb.rpc('manager_login',{p_username:u,p_password:p}));
 if(d.error)return msg(d.error=='locked'?'به‌دلیل چند بار ورود اشتباه، حساب تا ۱۰ دقیقه قفل شد':d.error=='disabled'?'این حساب غیرفعال شده است؛ با ادمین تماس بگیرید':'نام کاربری یا رمز عبور اشتباه است');
 await mStart(d)}}catch(e){msg(gErr(e))}}
+const tmo=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
+function showLoad(){nav(false);document.body.classList.add('gate');$('#tt').textContent='';$('#mn').innerHTML='<div class="login"><img src="favicon.svg" alt="" width="88" height="88"><h2>در حال بارگذاری…</h2><p>اگر این صفحه باز نشد، اینترنت یا فیلترشکن را بررسی کنید</p></div>'}
 async function afterAuth(fresh){ROLE='owner';ADOK=true;ML=null;
-try{const r=await sb.rpc('is_admin');if(r.error)throw r.error;ROLE=r.data?'admin':'owner'}catch(e){if(noFn(String(e&&e.message||e))){ROLE='admin';ADOK=false}}
+try{const r=await tmo(sb.rpc('is_admin'),8000);if(r.error)throw r.error;ROLE=r.data?'admin':'owner'}catch(e){if(noFn(String(e&&e.message||e))){ROLE='admin';ADOK=false}}
 document.body.classList.remove('gate');
-if(!D.schools.some(x=>x.st.length))await pull();else if(fresh)msg('وارد شدید. برای ذخیره در ابر «ارسال به ابر» را بزنید');
+try{if(!D.schools.some(x=>x.st.length))await tmo(pull(),15000);else if(fresh)msg('وارد شدید. برای ذخیره در ابر «ارسال به ابر» را بزنید')}catch(e){}
 render()}
-async function boot(){await cInit();
-if(user)return afterAuth(false);
+async function boot(){showLoad();
+try{await tmo(cInit(),7000)}catch(e){}
+try{
+if(user)return await afterAuth(false);
 let t='';try{t=sessionStorage.getItem('hdmt')||''}catch(e){}
-if(t&&sb){try{const d=ck(await sb.rpc('manager_pull',{p_token:t}));return mStart({token:t,name:d.name,tabs:d.tabs},d)}catch(e){try{sessionStorage.removeItem('hdmt')}catch(x){}}}
-showGate()}
+if(t&&sb){try{const d=ck(await tmo(sb.rpc('manager_pull',{p_token:t}),10000));return await mStart({token:t,name:d.name,tabs:d.tabs},d)}catch(e){try{sessionStorage.removeItem('hdmt')}catch(x){}}}
+}catch(e){}
+ROLE='';showGate();if(!sb)msg('اتصال برقرار نیست؛ می‌توانید بدون ورود و فقط روی همین دستگاه ادامه دهید')}
 function lockInfo(){const m=$('#mn');m.querySelectorAll('input,select').forEach(e=>{e.disabled=true});m.querySelectorAll('button,label.btn').forEach(e=>e.style.display='none');
 m.insertAdjacentHTML('afterbegin','<div class="cd nopr">🔒 مشخصات آموزشگاه و دانش‌آموزان را ادمین ثبت کرده است و فقط قابل مشاهده است.</div>')}
 // --- مدیر مدرسه ---
