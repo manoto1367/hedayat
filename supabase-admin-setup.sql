@@ -1,5 +1,5 @@
 -- ادمین اصلی و مدیران مدرسه
--- یک‌بار در Supabase ← SQL Editor اجرا کنید (قابل اجرای دوباره است).
+-- این فایل روی پروژه Supabase اجرا شده است (قابل اجرای دوباره است). جدول‌ها با پیشوند hd_ ساخته شده‌اند تا با جدول managers موجود تداخل نکنند.
 -- پیش‌نیاز: فایل supabase-setup.sql قبلاً اجرا شده باشد.
 --
 -- مدل کار:
@@ -10,6 +10,7 @@
 
 create extension if not exists pgcrypto with schema extensions;
 alter table public.students add column if not exists branch text;
+alter table public.students add column if not exists deleted_at timestamptz;
 
 -- ۱) جدول‌ها (همه با RLS بسته؛ فقط از طریق توابع)
 create table if not exists public.app_admins(
@@ -17,7 +18,7 @@ create table if not exists public.app_admins(
   created_at timestamptz not null default now()
 );
 
-create table if not exists public.managers(
+create table if not exists public.hd_managers(
   id           uuid primary key default gen_random_uuid(),
   admin_id     uuid not null references auth.users(id) on delete cascade,
   username     text not null unique,
@@ -31,32 +32,26 @@ create table if not exists public.managers(
   created_at   timestamptz not null default now()
 );
 
-create table if not exists public.manager_schools(
-  manager_id uuid not null references public.managers(id) on delete cascade,
+create table if not exists public.hd_manager_schools(
+  manager_id uuid not null references public.hd_managers(id) on delete cascade,
   school_id  uuid not null references public.schools(id)  on delete cascade,
   primary key (manager_id, school_id)
 );
 
-create table if not exists public.manager_sessions(
+create table if not exists public.hd_manager_sessions(
   token_hash text primary key,
-  manager_id uuid not null references public.managers(id) on delete cascade,
+  manager_id uuid not null references public.hd_managers(id) on delete cascade,
   expires_at timestamptz not null,
   created_at timestamptz not null default now()
 );
 
-alter table public.app_admins       enable row level security;
-alter table public.managers         enable row level security;
-alter table public.manager_schools  enable row level security;
-alter table public.manager_sessions enable row level security;
-revoke all on public.app_admins, public.managers, public.manager_schools, public.manager_sessions from anon, authenticated;
+alter table public.hd_managers         enable row level security;
+alter table public.hd_manager_schools  enable row level security;
+alter table public.hd_manager_sessions enable row level security;
+revoke all on public.hd_managers, public.hd_manager_schools, public.hd_manager_sessions from anon, authenticated;
 
--- ۲) ادمین اصلی: صاحب داده‌های فعلی خودکار ادمین می‌شود.
---    اگر داده‌ای نیست، اولین حسابی که در برنامه «ادمین اصلی شدن» را بزند ادمین می‌شود.
-insert into public.app_admins(user_id)
-select distinct owner_id from public.students where owner_id is not null
-on conflict do nothing;
--- یا دستی با ایمیل خودتان (در صورت نیاز، علامت -- را بردارید):
--- insert into public.app_admins(user_id) select id from auth.users where email = 'you@example.com' on conflict do nothing;
+-- ۲) ادمین اصلی: از جدول app_admins که از قبل در دیتابیس هست استفاده می‌شود.
+--    اگر این جدول خالی باشد، اولین حسابی که در برنامه «ادمین اصلی شدن» را بزند ادمین می‌شود.
 
 -- ۳) توابع کمکی داخلی
 create or replace function public.is_admin() returns boolean
@@ -77,16 +72,16 @@ end $$;
 create or replace function public._owns_school(p_school uuid, p_uid uuid) returns boolean
 language sql security definer stable set search_path = public as $$
   select exists(select 1 from public.schools s where s.id = p_school and to_jsonb(s)->>'owner_id' = p_uid::text)
-      or exists(select 1 from public.students t where t.school_id = p_school and t.owner_id = p_uid)
+      or exists(select 1 from public.students t where t.school_id = p_school and t.owner_id = p_uid and t.deleted_at is null)
 $$;
 
 -- بررسی توکن مدیر (و در صورت نیاز، دسترسی به یک بخش)
-create or replace function public._mgr(p_token text, p_tab text default null) returns public.managers
+create or replace function public._mgr(p_token text, p_tab text default null) returns public.hd_managers
 language plpgsql security definer set search_path = public, extensions as $$
-declare m public.managers%rowtype;
+declare m public.hd_managers%rowtype;
 begin
   select mm.* into m
-    from public.manager_sessions s join public.managers mm on mm.id = s.manager_id
+    from public.hd_manager_sessions s join public.hd_managers mm on mm.id = s.manager_id
    where s.token_hash = encode(extensions.digest(coalesce(p_token, ''), 'sha256'), 'hex')
      and s.expires_at > now();
   if not found or not m.active then raise exception 'unauthorized'; end if;
@@ -97,7 +92,7 @@ end $$;
 create or replace function public._mgr_school(p_mgr uuid, p_school uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if not exists(select 1 from public.manager_schools where manager_id = p_mgr and school_id = p_school) then
+  if not exists(select 1 from public.hd_manager_schools where manager_id = p_mgr and school_id = p_school) then
     raise exception 'forbidden';
   end if;
 end $$;
@@ -111,9 +106,9 @@ begin
     select jsonb_agg(jsonb_build_object(
       'id', m.id, 'username', m.username, 'full_name', m.full_name, 'tabs', to_jsonb(m.tabs),
       'active', m.active, 'last_login', m.last_login,
-      'schools', coalesce((select jsonb_agg(ms.school_id) from public.manager_schools ms where ms.manager_id = m.id), '[]'::jsonb)
+      'schools', coalesce((select jsonb_agg(ms.school_id) from public.hd_manager_schools ms where ms.manager_id = m.id), '[]'::jsonb)
     ) order by m.created_at, m.id)
-    from public.managers m where m.admin_id = auth.uid()), '[]'::jsonb);
+    from public.hd_managers m where m.admin_id = auth.uid()), '[]'::jsonb);
 end $$;
 
 create or replace function public.admin_save_manager(p jsonb) returns jsonb
@@ -140,10 +135,10 @@ begin
   end loop;
   begin
     if mid is null then
-      insert into public.managers(admin_id, username, full_name, pass_hash, tabs, active)
+      insert into public.hd_managers(admin_id, username, full_name, pass_hash, tabs, active)
       values (auth.uid(), u, nm, crypt(pw, gen_salt('bf')), tb, act) returning id into mid;
     else
-      update public.managers
+      update public.hd_managers
          set username = u, full_name = nm, tabs = tb, active = act,
              pass_hash = case when pw is null then pass_hash else crypt(pw, gen_salt('bf')) end,
              fails = case when pw is null then fails else 0 end,
@@ -154,12 +149,12 @@ begin
   exception when unique_violation then
     raise exception 'username_taken';
   end;
-  delete from public.manager_schools where manager_id = mid;
+  delete from public.hd_manager_schools where manager_id = mid;
   if sc <> '{}' then
-    insert into public.manager_schools(manager_id, school_id) select mid, unnest(sc);
+    insert into public.hd_manager_schools(manager_id, school_id) select mid, unnest(sc);
   end if;
   if pw is not null or not act then
-    delete from public.manager_sessions where manager_id = mid;
+    delete from public.hd_manager_sessions where manager_id = mid;
   end if;
   return jsonb_build_object('id', mid);
 end $$;
@@ -168,29 +163,29 @@ create or replace function public.admin_delete_manager(p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
-  delete from public.managers where id = p_id and admin_id = auth.uid();
+  delete from public.hd_managers where id = p_id and admin_id = auth.uid();
 end $$;
 
 -- ۵) ورود و خروج مدیر مدرسه (۵ بار رمز اشتباه = ۱۰ دقیقه قفل)
 create or replace function public.manager_login(p_username text, p_password text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
-declare m public.managers%rowtype; tok text;
+declare m public.hd_managers%rowtype; tok text;
 begin
-  select * into m from public.managers where username = lower(trim(coalesce(p_username, '')));
+  select * into m from public.hd_managers where username = lower(trim(coalesce(p_username, '')));
   if not found then return jsonb_build_object('error', 'bad'); end if;
   if m.locked_until is not null and m.locked_until > now() then return jsonb_build_object('error', 'locked'); end if;
   if m.pass_hash <> crypt(coalesce(p_password, ''), m.pass_hash) then
-    update public.managers
+    update public.hd_managers
        set fails = case when fails + 1 >= 5 then 0 else fails + 1 end,
            locked_until = case when fails + 1 >= 5 then now() + interval '10 minutes' else locked_until end
      where id = m.id;
     return jsonb_build_object('error', 'bad');
   end if;
   if not m.active then return jsonb_build_object('error', 'disabled'); end if;
-  update public.managers set fails = 0, locked_until = null, last_login = now() where id = m.id;
-  delete from public.manager_sessions where expires_at < now();
+  update public.hd_managers set fails = 0, locked_until = null, last_login = now() where id = m.id;
+  delete from public.hd_manager_sessions where expires_at < now();
   tok := encode(extensions.gen_random_bytes(32), 'hex');
-  insert into public.manager_sessions(token_hash, manager_id, expires_at)
+  insert into public.hd_manager_sessions(token_hash, manager_id, expires_at)
   values (encode(extensions.digest(tok, 'sha256'), 'hex'), m.id, now() + interval '12 hours');
   return jsonb_build_object('token', tok, 'name', m.full_name, 'username', m.username, 'tabs', to_jsonb(m.tabs));
 end $$;
@@ -198,13 +193,13 @@ end $$;
 create or replace function public.manager_logout(p_token text) returns void
 language plpgsql security definer set search_path = public, extensions as $$
 begin
-  delete from public.manager_sessions where token_hash = encode(extensions.digest(coalesce(p_token, ''), 'sha256'), 'hex');
+  delete from public.hd_manager_sessions where token_hash = encode(extensions.digest(coalesce(p_token, ''), 'sha256'), 'hex');
 end $$;
 
 -- ۶) خواندن داده‌ها: فقط مدرسه‌های واگذارشده؛ نمرات فقط اگر یکی از بخش‌های نمره‌محور مجاز باشد
 create or replace function public.manager_pull(p_token text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare m public.managers%rowtype; need_sc boolean; sch jsonb; sco jsonb := '[]'::jsonb;
+declare m public.hd_managers%rowtype; need_sc boolean; sch jsonb; sco jsonb := '[]'::jsonb;
 begin
   m := public._mgr(p_token);
   need_sc := m.tabs && array['sc','an','db','bf','ct'];
@@ -215,16 +210,16 @@ begin
         'id', sc.id, 'n', sc.name, 'm', sc.principal, 'a', sc.advisor, 'g', sc.grade,
         'students', coalesce((select jsonb_agg(jsonb_build_object(
               'id', st.id, 'n', st.full_name, 'f', st.father_name, 'b', st.branch) order by st.row_no, st.id)
-            from public.students st where st.school_id = sc.id), '[]'::jsonb)
+            from public.students st where st.school_id = sc.id and st.deleted_at is null), '[]'::jsonb)
       ) order by sc.created_at, sc.id), '[]'::jsonb)
       into sch
       from public.schools sc
-     where sc.id in (select school_id from public.manager_schools where manager_id = m.id);
+     where sc.id in (select school_id from public.hd_manager_schools where manager_id = m.id);
     if need_sc then
       select coalesce(jsonb_agg(jsonb_build_object('s', x.student_id, 'g', x.grade, 'c', x.course_code, 'v', x.score)), '[]'::jsonb)
         into sco
         from public.scores x join public.students st on st.id = x.student_id
-       where st.school_id in (select school_id from public.manager_schools where manager_id = m.id);
+       where st.deleted_at is null and st.school_id in (select school_id from public.hd_manager_schools where manager_id = m.id);
     end if;
   end if;
   return jsonb_build_object('name', m.full_name, 'tabs', to_jsonb(m.tabs), 'schools', sch, 'scores', sco);
@@ -246,7 +241,7 @@ end $$;
 -- ۸) ذخیره نمرات (بخش sc)
 create or replace function public.manager_save_scores(p_token text, p jsonb) returns int
 language plpgsql security definer set search_path = public as $$
-declare m public.managers%rowtype; n int; has_owner boolean;
+declare m public.hd_managers%rowtype; n int; has_owner boolean;
 begin
   m := public._mgr(p_token, 'sc');
   if jsonb_typeof(p) <> 'array' or jsonb_array_length(p) = 0 then return 0; end if;
@@ -260,7 +255,7 @@ begin
                      least(20, greatest(0, (v->>'v')::numeric)) val
                 from jsonb_array_elements($1) v) r
         join public.students st on st.id = r.sid
-       where st.school_id in (select school_id from public.manager_schools where manager_id = $3)
+       where st.deleted_at is null and st.school_id in (select school_id from public.hd_manager_schools where manager_id = $3)
          and r.g in (7, 8, 9)
          and r.c in ('riazi','oloom','ghera','imla','insha','arabi','motale','maaref','kar','honar')
       on conflict (student_id, grade, course_code) do update set score = excluded.score
@@ -273,7 +268,7 @@ begin
                      least(20, greatest(0, (v->>'v')::numeric)) val
                 from jsonb_array_elements($1) v) r
         join public.students st on st.id = r.sid
-       where st.school_id in (select school_id from public.manager_schools where manager_id = $2)
+       where st.deleted_at is null and st.school_id in (select school_id from public.hd_manager_schools where manager_id = $2)
          and r.g in (7, 8, 9)
          and r.c in ('riazi','oloom','ghera','imla','insha','arabi','motale','maaref','kar','honar')
       on conflict (student_id, grade, course_code) do update set score = excluded.score
@@ -286,13 +281,13 @@ end $$;
 -- ۹) حساب دانش‌آموزان توسط مدیر (بخش ac)
 create or replace function public.mgr_set_accounts(p_token text, p jsonb) returns int
 language plpgsql security definer set search_path = public, extensions as $$
-declare m public.managers%rowtype; r jsonb; sid uuid; n int := 0;
+declare m public.hd_managers%rowtype; r jsonb; sid uuid; n int := 0;
 begin
   m := public._mgr(p_token, 'ac');
   for r in select * from jsonb_array_elements(p) loop
-    if not exists(select 1 from public.manager_schools where manager_id = m.id and school_id = (r->>'school_id')::uuid) then continue; end if;
+    if not exists(select 1 from public.hd_manager_schools where manager_id = m.id and school_id = (r->>'school_id')::uuid) then continue; end if;
     select id into sid from public.students
-     where school_id = (r->>'school_id')::uuid and full_name = r->>'full_name';
+     where school_id = (r->>'school_id')::uuid and full_name = r->>'full_name' and deleted_at is null;
     if sid is null then continue; end if;
     insert into public.student_accounts(student_id, username, pass_hash)
     values (sid, lower(r->>'username'), crypt(r->>'password', gen_salt('bf')))
@@ -306,14 +301,14 @@ end $$;
 create or replace function public.mgr_list_accounts(p_token text, p_school uuid)
 returns table(full_name text, username text, ack_at timestamptz)
 language plpgsql security definer set search_path = public as $$
-declare m public.managers%rowtype;
+declare m public.hd_managers%rowtype;
 begin
   m := public._mgr(p_token, 'ac');
   perform public._mgr_school(m.id, p_school);
   return query
     select s.full_name, a.username, a.ack_at
       from public.student_accounts a join public.students s on s.id = a.student_id
-     where s.school_id = p_school;
+     where s.school_id = p_school and s.deleted_at is null;
 end $$;
 
 -- ۱۰) سطح دسترسی توابع
