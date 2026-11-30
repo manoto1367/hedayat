@@ -454,7 +454,7 @@ const fe=m=>/fetch|network/i.test(m)?'ارتباط با سرور Supabase برق
 async function cForgot(){if(!sb)return msg('اتصال به ابر برقرار نیست');const e=cv('ce');if(!e)return msg('ابتدا ایمیل را بنویسید');const o=/^http/.test(location.protocol)?{redirectTo:location.origin+location.pathname}:{};const r=await sb.auth.resetPasswordForEmail(e,o);msg(r.error?fe(r.error.message):'ایمیل بازیابی رمز ارسال شد')}
 async function cNewPass(){const r=await sb.auth.updateUser({password:$('#cn').value});if(r.error)return msg(fe(r.error.message));rec=false;msg('رمز جدید ذخیره شد');render()}
 const cOut=async()=>{await sb.auth.signOut();user=null;synced=false;ROLE='';ML=null;render()};
-function vCl(){if(MG)return vClM();return `${rec?`<div class="cd"><b>تعیین رمز جدید</b><div class="fm"><div><label>رمز جدید</label><input id="cn" type="password" dir="ltr"></div></div><div class="bar" style="margin-top:8px"><button class="btn" onclick="cNewPass()">ذخیره رمز</button></div></div>`:''}<div class="cd">${user?`<div class="bar"><b>وارد شده: ${esc(user.email)}</b><button class="btn g" onclick="cOut()">خروج از حساب</button></div><div class="bar"><button class="btn" onclick="push()">ارسال همه مدارس به ابر</button><button class="btn g" onclick="if(confirm('داده‌های فعلی با نسخه ابر جایگزین شود؟'))pull()">دریافت همه مدارس از ابر</button><label><input type="checkbox" ${auto?'checked':''} onchange="auto=this.checked"> ذخیره خودکار پس از هر تغییر</label></div><div class="mu">ذخیره خودکار پس از اولین ارسال یا دریافت فعال می‌شود.</div>`:`<div class="fm"><div><label>نام کاربری (ایمیل)</label><input id="ce" type="email" dir="ltr"></div><div><label>رمز عبور</label><input id="cp" type="password" dir="ltr"></div></div><div class="bar" style="margin-top:8px"><button class="btn" onclick="cLogin(0)">ورود</button><button class="pill" onclick="cForgot()">فراموشی رمز</button></div>`}</div>`}
+function vCl(){if(MG)return vClM();return `${rec?`<div class="cd"><b>تعیین رمز جدید</b><div class="fm"><div><label>رمز جدید</label><input id="cn" type="password" dir="ltr"></div></div><div class="bar" style="margin-top:8px"><button class="btn" onclick="cNewPass()">ذخیره رمز</button></div></div>`:''}<div class="cd">${user?`<div class="bar"><b>وارد شده: ${esc(user.email)}</b><button class="btn g" onclick="cOut()">خروج از حساب</button></div><div class="bar"><button class="btn" onclick="push()">ارسال همه مدارس به ابر</button><button class="btn g" onclick="if(confirm('داده‌های فعلی با نسخه ابر جایگزین شود؟'))pull()">دریافت همه مدارس از ابر</button><label><input type="checkbox" ${auto?'checked':''} onchange="auto=this.checked"> ذخیره خودکار پس از هر تغییر</label></div><div class="mu">ذخیره خودکار فعال است؛ هر تغییر چند ثانیه بعد خودش در ابر ذخیره می‌شود و نیازی به زدن دکمه نیست.</div>`:`<div class="fm"><div><label>نام کاربری (ایمیل)</label><input id="ce" type="email" dir="ltr"></div><div><label>رمز عبور</label><input id="cp" type="password" dir="ltr"></div></div><div class="bar" style="margin-top:8px"><button class="btn" onclick="cLogin(0)">ورود</button><button class="pill" onclick="cForgot()">فراموشی رمز</button></div>`}</div>`}
 // ---------- ادمین اصلی، مدیران مدرسه و ورود ----------
 const allowed=t=>t=='ad'?ROLE=='admin':ROLE=='manager'?(t=='cl'||MG.tabs.includes(t)):true;
 const TT=()=>T.filter(t=>allowed(t[0]));
@@ -475,7 +475,11 @@ function showLoad(){nav(false);document.body.classList.add('gate');$('#tt').text
 async function afterAuth(fresh){ROLE='owner';ADOK=true;ML=null;
 try{const r=await tmo(sb.rpc('is_admin'),8000);if(r.error)throw r.error;ROLE=r.data?'admin':'owner'}catch(e){if(noFn(String(e&&e.message||e))){ROLE='admin';ADOK=false}}
 document.body.classList.remove('gate');
-try{if(!D.schools.some(x=>x.st.length))await tmo(pull(),15000);else if(fresh)msg('وارد شدید. برای ذخیره در ابر «ارسال به ابر» را بزنید')}catch(e){}
+try{const c=await tmo(sb.from('students').select('id',{count:'exact',head:true}),8000),n=c.error?-1:c.count,has=D.schools.some(x=>x.st.length);
+if(n===0){synced=true;if(has)await tmo(push(true),30000)}
+else if(n>0&&!has)await tmo(pull(),15000);
+else if(n>0)synced=true;
+if(synced&&fresh)msg('ذخیره خودکار در ابر فعال است')}catch(e){}
 render()}
 async function boot(){showLoad();
 try{await tmo(cInit(),7000)}catch(e){}
@@ -542,6 +546,7 @@ if(!p)return msg('رمز این مدیر روی این دستگاه نیست؛ �
 const t=`سلام ${m.full_name||''} عزیز 🌟\nحساب شما در سامانه هدایت تحصیلی:\nآدرس: ${location.href.split('#')[0]}\nنام کاربری: ${m.username}\nرمز عبور: ${p}`;
 try{if(navigator.share){await navigator.share({title:'حساب مدیر مدرسه',text:t});return}}catch(e){if(e&&e.name=='AbortError')return}
 try{await navigator.clipboard.writeText(t);msg('پیام حساب کپی شد؛ آن را برای مدیر بفرستید')}catch(e){prompt('این متن را کپی کنید:',t)}}
+addEventListener('pagehide',()=>{if(tm&&(user||MG)&&synced&&auto){clearTimeout(tm);tm=0;push(true)}});
 addEventListener('hashchange',()=>location.reload());
 if(STU)stuInit();else boot();
 </script>
